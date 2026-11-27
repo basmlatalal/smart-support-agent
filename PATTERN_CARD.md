@@ -1,0 +1,9 @@
+# Pattern Card
+
+| Field | Answer |
+|---|---|
+| **Pattern name** | Router + Specialists with State |
+| **Problem it solves** | One general agent guessed order data, mixed up topics (orders vs. refunds vs. FAQ), forgot the chat, and had no way to hand over to a human. Splitting the work makes each prompt small and focused, tools give it real data, and state tells the team where every ticket stands. |
+| **Components** | **Router** (Text Classifier: Orders / Refunds / General / Other) · **3 specialist AI Agents** · **Tools** (Google Sheets: Lookup Order, Refund Check) · **Memory** (Simple Memory, key = `sessionId`, window = 4) · **State store** (Google Sheets `Tickets`, one row per `session_id`) · **Parse Reply** (splits reply / STATUS / SUMMARY) · **Escalate to Human** |
+| **Memory vs State** | **Memory** = the last 4 chat messages, so the agent understands "return *it*". It lives in n8n's RAM and is lost on restart. **State** = the ticket row (status New/Processing/Resolved/Escalated, category, summary, last message/reply). It lives in Google Sheets, is permanent, and is readable by humans and other workflows. The saved SUMMARY is sent back with each new message, so context survives even if memory is lost. |
+| **Failure handling** | Each agent retries twice (Retry On Fail, 2 tries). If it still fails, its **error output** goes to *Escalate to Human*. The Router's **Other** output (unclear message) goes there too. The customer only sees a polite hand-off message, never an error. The ticket is saved with status **Escalated** so a human agent can pick it up. Bad output format from a model defaults to status Processing. **Proven in testing:** when Gemini returned a 429 (quota exceeded) error, both tries failed and the customer received the hand-off message; the ticket was saved as Escalated / Escalation . |

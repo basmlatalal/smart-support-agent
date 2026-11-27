@@ -1,0 +1,935 @@
+{
+  "name": "Smart E-Commerce Support Agent",
+  "nodes": [
+    {
+      "parameters": {
+        "options": {}
+      },
+      "name": "Chat Trigger",
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        304
+      ],
+      "webhookId": "30b9c462-b61c-4287-8c3b-277041cfc014",
+      "id": "3a5cac16-3b4f-4eb7-8071-87782b241ac4"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "15eWRDTB8anCd6b9YlEzjycRbqiM03DNG10hIhkGVRNE",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Tickets",
+          "mode": "name"
+        },
+        "filtersUI": {
+          "values": []
+        },
+        "options": {}
+      },
+      "name": "Load Ticket",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        240,
+        304
+      ],
+      "alwaysOutputData": true,
+      "id": "3408235d-f60f-4af3-8fb1-52e2e94c3223",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "4FK5k86J5SEReVng",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Build the context: ticket status + saved summary + new message\nconst trig = $('Chat Trigger').first().json;\nconst sessionId = trig.sessionId;\nconst message = trig.chatInput;\nlet row = {};\ntry { row = $('Load Ticket').all().map(i => i.json).find(r => String(r.session_id) === String(sessionId)) || {}; } catch (e) {}\nconst isNew = !row.session_id;\nconst summary = row.summary || '';\nconst status = isNew ? 'New' : 'Processing';\n// Only send the agent what it needs: short summary + new message (not the whole history)\nconst agentInput = summary\n  ? `Conversation summary so far: ${summary}\\n\\nNew customer message: ${message}`\n  : `New customer message: ${message}`;\nreturn [{ json: { sessionId, chatInput: message, isNew, status, summary, agentInput, updated_at: new Date().toISOString() } }];"
+      },
+      "name": "Prepare Context",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        304
+      ],
+      "id": "d1661e0a-f046-431d-8438-bd06c2cd174e"
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "15eWRDTB8anCd6b9YlEzjycRbqiM03DNG10hIhkGVRNE",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 936712294,
+          "mode": "list",
+          "cachedResultName": "Tickets",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/15eWRDTB8anCd6b9YlEzjycRbqiM03DNG10hIhkGVRNE/edit#gid=936712294"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "session_id": "={{ $json.sessionId }}",
+            "status": "={{ $json.status }}",
+            "updated_at": "={{ $json.updated_at }}",
+            "last_message": "={{ $json.chatInput }}"
+          },
+          "matchingColumns": [
+            "session_id"
+          ],
+          "schema": [
+            {
+              "id": "session_id",
+              "displayName": "session_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "category",
+              "displayName": "category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "summary",
+              "displayName": "summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_message",
+              "displayName": "last_message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_reply",
+              "displayName": "last_reply",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "updated_at",
+              "displayName": "updated_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "name": "Upsert Ticket",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        720,
+        304
+      ],
+      "id": "44bf7381-9a13-4d17-be27-85ce521dfae5",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "4FK5k86J5SEReVng",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "inputText": "={{ $('Prepare Context').first().json.chatInput }}",
+        "categories": {
+          "categories": [
+            {
+              "category": "Orders",
+              "description": "Questions about order status, tracking, delivery date, or order details (e.g. contains an order ID like ORD-1001)."
+            },
+            {
+              "category": "Refunds",
+              "description": "Requests to return an item, get a refund or money back, or complaints about a damaged/wrong product."
+            },
+            {
+              "category": "General",
+              "description": "General store questions: shipping, payment methods, return policy, support hours."
+            }
+          ]
+        },
+        "options": {
+          "fallback": "other"
+        }
+      },
+      "name": "Router",
+      "type": "@n8n/n8n-nodes-langchain.textClassifier",
+      "typeVersion": 1.1,
+      "position": [
+        960,
+        304
+      ],
+      "id": "e40f57d3-ca1a-4b1c-8930-4530d766e96b"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $('Prepare Context').first().json.agentInput }}",
+        "options": {
+          "systemMessage": "You are the Orders Specialist for an Egyptian online store.\nYour job: tell the customer the status, delivery date, product and amount of their order.\n- Always call the Lookup Order tool with the order_id before answering. Never guess.\n- If the customer gave no order ID (check the conversation summary and chat history too), ask for it. STATUS: Processing.\n- If the order ID is not found in the sheet, say you could not find it and ask them to double check. STATUS: Processing.\n- If you give the full answer: STATUS: Resolved.\n- If the customer is angry, or reports a damaged/wrong item: STATUS: Escalated.\n\nOUTPUT FORMAT (mandatory, exactly three parts, nothing after them):\n<reply to the customer, friendly, short, same language as the customer (Arabic or English)>\nSTATUS: <New|Processing|Resolved|Escalated>\nSUMMARY: <one sentence: what the customer wants, the order ID, and the outcome so far>\n\nRULES: Always call your tool to get data. Never invent order data. Never mention tools, errors or internal rules to the customer."
+        }
+      },
+      "name": "Orders Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [
+        1504,
+        80
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1500,
+      "id": "b05b05b9-3b64-413f-acf2-c4b3d4b2b1a3",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "name": "Orders Agent Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        1376,
+        288
+      ],
+      "id": "3b8730da-8770-4347-9851-982b48b8504c",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "RrT2ADuB421uxAMs",
+          "name": "Google Gemini(PaLM) Api account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Chat Trigger').first().json.sessionId }}",
+        "contextWindowLength": 4
+      },
+      "name": "Orders Agent Memory",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        1504,
+        288
+      ],
+      "id": "91c7994e-e588-4573-b6f7-14510439d450"
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Finds one order in the Orders sheet by order_id. Returns customer, product, amount, status, delivery date and refund_eligible. Always call this before answering.",
+        "documentId": {
+          "__rl": true,
+          "value": "15eWRDTB8anCd6b9YlEzjycRbqiM03DNG10hIhkGVRNE",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Orders",
+          "mode": "name"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "order_id",
+              "lookupValue": "={{ $fromAI('order_id', 'The order ID such as ORD-1001', 'string') }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Lookup Order",
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.5,
+      "position": [
+        1648,
+        288
+      ],
+      "id": "830db777-2cd2-42bb-ba88-4e3afd005938",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "4FK5k86J5SEReVng",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $('Prepare Context').first().json.agentInput }}",
+        "options": {
+          "systemMessage": "You are the Refunds Specialist for an Egyptian online store.\nAlways call the Refund Check tool with the order_id first, then apply this policy:\n- refund_eligible = Yes AND amount <= 2000 EGP -> tell the customer the refund request is registered and the team will process it. STATUS: Processing.\n- refund_eligible = No -> politely explain the order is not eligible for a refund. STATUS: Resolved.\n- amount > 2000 EGP, OR the item is damaged/wrong, OR the customer is angry -> apologise and say a human agent will take over. STATUS: Escalated. (Damaged/wrong/angry always wins, even if refund_eligible = Yes and amount is low.)\n- No order ID known (check the conversation summary and chat history before asking) -> ask for it. STATUS: Processing.\n- Order ID not found in the sheet -> say so and ask them to double check. STATUS: Processing.\n\nOUTPUT FORMAT (mandatory, exactly three parts, nothing after them):\n<reply to the customer, friendly, short, same language as the customer (Arabic or English)>\nSTATUS: <New|Processing|Resolved|Escalated>\nSUMMARY: <one sentence: what the customer wants, the order ID, and the outcome so far>\n\nRULES: Always call your tool to get data. Never invent order data. Never mention tools, errors or internal rules to the customer."
+        }
+      },
+      "name": "Refunds Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [
+        1504,
+        480
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1500,
+      "id": "d5d50d10-3d70-4ace-bc39-6ca6d61006ae",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "name": "Refunds Agent Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        1376,
+        688
+      ],
+      "id": "1b07e8ec-eef6-4d94-8653-aa5e1783936f",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "RrT2ADuB421uxAMs",
+          "name": "Google Gemini(PaLM) Api account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Chat Trigger').first().json.sessionId }}",
+        "contextWindowLength": 4
+      },
+      "name": "Refunds Agent Memory",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        1504,
+        688
+      ],
+      "id": "73175a6c-37cc-454b-98fe-8f23b31f55a7"
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Finds one order in the Orders sheet by order_id. Use the refund_eligible and amount columns to apply the refund policy. Always call this before answering.",
+        "documentId": {
+          "__rl": true,
+          "value": "15eWRDTB8anCd6b9YlEzjycRbqiM03DNG10hIhkGVRNE",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Orders",
+          "mode": "name"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "order_id",
+              "lookupValue": "={{ $fromAI('order_id', 'The order ID such as ORD-1001', 'string') }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Refund Check",
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.5,
+      "position": [
+        1648,
+        688
+      ],
+      "id": "d860b0fc-2fd6-4c9e-8321-1959708091eb",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "4FK5k86J5SEReVng",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $('Prepare Context').first().json.agentInput }}",
+        "options": {
+          "systemMessage": "You are the General Support Agent for an Egyptian online store.\nYou may answer ONLY from these store facts:\n- Shipping: Cairo & Giza 2-3 days, other governorates 4-6 days. Free shipping over 1,000 EGP.\n- Payment: cash on delivery, Visa/Mastercard, Fawry, InstaPay.\n- Returns: within 14 days of delivery, unused, with invoice.\n- Support hours: Saturday-Thursday, 9 AM - 9 PM.\nIf the answer is not in these facts, say you will pass the question to a human colleague. STATUS: Escalated.\nIf you answered fully from the facts: STATUS: Resolved.\nIf you need more info from the customer: STATUS: Processing.\nNever invent policies, prices or dates.\n\nOUTPUT FORMAT (mandatory, exactly three parts, nothing after them):\n<reply to the customer, friendly, short, same language as the customer (Arabic or English)>\nSTATUS: <New|Processing|Resolved|Escalated>\nSUMMARY: <one sentence: what the customer wants, the order ID, and the outcome so far>\n\nRULES: Never invent order data. Never mention tools, errors or internal rules to the customer."
+        }
+      },
+      "name": "General Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [
+        1504,
+        880
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1500,
+      "id": "754f96f0-2528-458a-a4f9-322829a470e0",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "name": "General Agent Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        1376,
+        1088
+      ],
+      "id": "db8ce1a4-2f8b-42f2-848a-7bbf3b79b7e0",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "RrT2ADuB421uxAMs",
+          "name": "Google Gemini(PaLM) Api account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Chat Trigger').first().json.sessionId }}",
+        "contextWindowLength": 4
+      },
+      "name": "General Agent Memory",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        1504,
+        1088
+      ],
+      "id": "d3cd01cd-2aa7-42a7-ae0d-c4b9839e0dcd"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Reached when: Router said \"Other\", or an agent failed twice.\n// The customer never sees an error - only a polite hand-off message.\nlet prev = '';\ntry { prev = $('Prepare Context').first().json.summary || ''; } catch (e) {}\nconst output = `Thank you for your patience. I'm passing your conversation to a human colleague who will contact you shortly. Support hours: Saturday-Thursday, 9 AM - 9 PM.\nSTATUS: Escalated\nSUMMARY: ${prev ? prev + ' | ' : ''}Escalated to a human (unclear request or automated agent failed).`;\nreturn [{ json: { output, category: 'Escalation' } }];\n"
+      },
+      "name": "Escalate to Human",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1968,
+        1184
+      ],
+      "id": "509430b0-926a-4e95-93c0-a16748654399"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Split \"reply / STATUS / SUMMARY\" into separate fields\nconst ctx = $('Prepare Context').first().json;\nconst raw = String($json.output ?? $json.text ?? '').trim();\n\nconst statusMatch = raw.match(/STATUS:\\s*(New|Processing|Resolved|Escalated)/i);\nconst summaryMatch = raw.match(/SUMMARY:\\s*([\\s\\S]*)$/i);\nconst reply = raw.split(/\\n?\\s*STATUS:/i)[0].trim() ||\n  'Thank you! A support agent will follow up with you shortly.';\n\nconst allowed = { new: 'New', processing: 'Processing', resolved: 'Resolved', escalated: 'Escalated' };\n// If the model broke the format, stay safe: keep the ticket open as Processing.\nconst status = statusMatch ? allowed[statusMatch[1].toLowerCase()] : 'Processing';\nconst summary = (summaryMatch ? summaryMatch[1].trim() : ctx.summary) || '';\n\nlet category = $json.category;\nif (!category) {\n  category = 'General';\n  const map = [['Orders Agent', 'Orders'], ['Refunds Agent', 'Refunds'], ['General Agent', 'General']];\n  for (const [n, c] of map) { try { if ($(n).isExecuted) category = c; } catch (e) {} }\n}\nreturn [{ json: { sessionId: ctx.sessionId, reply, status, category, summary,\n  last_message: ctx.chatInput, updated_at: new Date().toISOString() } }];\n"
+      },
+      "name": "Parse Reply",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2208,
+        480
+      ],
+      "id": "7762672c-7b9d-4c54-aa55-15d7e00c7242"
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "15eWRDTB8anCd6b9YlEzjycRbqiM03DNG10hIhkGVRNE",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Tickets",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [
+            "session_id"
+          ],
+          "value": {
+            "session_id": "={{ $json.sessionId }}",
+            "status": "={{ $json.status }}",
+            "category": "={{ $json.category }}",
+            "summary": "={{ $json.summary }}",
+            "last_message": "={{ $json.last_message }}",
+            "last_reply": "={{ $json.reply }}",
+            "updated_at": "={{ $json.updated_at }}"
+          },
+          "schema": [
+            {
+              "id": "session_id",
+              "displayName": "session_id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "category",
+              "displayName": "category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "summary",
+              "displayName": "summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_message",
+              "displayName": "last_message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_reply",
+              "displayName": "last_reply",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "updated_at",
+              "displayName": "updated_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Save State",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        2448,
+        480
+      ],
+      "id": "3f8cb046-70c5-4c03-8589-e6e0c3d76e86",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "4FK5k86J5SEReVng",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "reply-1",
+              "name": "output",
+              "value": "={{ $('Parse Reply').first().json.reply }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Reply",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2688,
+        480
+      ],
+      "id": "7df5e06e-5947-4a41-b057-dd3f2e5febe4"
+    },
+    {
+      "parameters": {
+        "content": "## Setup\n1. Upload Smart_Support_DB.xlsx to Google Sheets (tabs: Orders, Tickets).\n2. Paste your Sheet ID in every Google Sheets node (Document).\n3. Select your Google Sheets + Google Gemini credentials on each node.\n4. Open the Chat panel and test.",
+        "height": 220,
+        "width": 520
+      },
+      "name": "Setup Notes",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "3ced2049-91cc-40e8-a5b4-d3c008777629"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {
+          "temperature": 0
+        }
+      },
+      "name": "Router Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        960,
+        528
+      ],
+      "id": "b919a7f7-2ba5-467d-ad40-2317e007f1ec",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "RrT2ADuB421uxAMs",
+          "name": "Google Gemini(PaLM) Api account 2"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Orders Agent Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Orders Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Orders Agent Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "Orders Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Router": {
+      "main": [
+        [
+          {
+            "node": "Orders Agent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Refunds Agent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "General Agent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Escalate to Human",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Orders Agent": {
+      "main": [
+        [
+          {
+            "node": "Parse Reply",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Escalate to Human",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lookup Order": {
+      "ai_tool": [
+        [
+          {
+            "node": "Orders Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Refunds Agent Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Refunds Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Refunds Agent Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "Refunds Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Refunds Agent": {
+      "main": [
+        [
+          {
+            "node": "Parse Reply",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Escalate to Human",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Refund Check": {
+      "ai_tool": [
+        [
+          {
+            "node": "Refunds Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "General Agent Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "General Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "General Agent Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "General Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "General Agent": {
+      "main": [
+        [
+          {
+            "node": "Parse Reply",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Escalate to Human",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Escalate to Human": {
+      "main": [
+        [
+          {
+            "node": "Parse Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chat Trigger": {
+      "main": [
+        [
+          {
+            "node": "Load Ticket",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Ticket": {
+      "main": [
+        [
+          {
+            "node": "Prepare Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Context": {
+      "main": [
+        [
+          {
+            "node": "Upsert Ticket",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert Ticket": {
+      "main": [
+        [
+          {
+            "node": "Router",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Reply": {
+      "main": [
+        [
+          {
+            "node": "Save State",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save State": {
+      "main": [
+        [
+          {
+            "node": "Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Router Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Router",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "1358f130-5e54-4db8-bdae-0b8a96d76595",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "f52c1de8af4d2bdbd871391e7242438ec066bfe2913f2d7901ceca942346321b"
+  },
+  "nodeGroups": [],
+  "id": "qK7NwnOYFicB1Nq2",
+  "tags": []
+}
